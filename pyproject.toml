@@ -10,7 +10,6 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 authors = [{name = "Jeremy Howard", email = "github@jhoward.fastmail.fm"}]
-keywords = ['nbdev']
 classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
@@ -18,7 +17,7 @@ classifiers = [
 dependencies = ['fastcore>=2.2.11', 'httpx2>=2.9.1']
 
 [project.optional-dependencies]
-dev = ['pycachy>=0.0.7']
+dev = ['pytest']
 
 [project.urls]
 Repository = "https://github.com/AnswerDotAI/fasttransport"
@@ -32,6 +31,3 @@ version = {attr = "fasttransport.__version__"}
 
 [tool.setuptools.packages.find]
 include = ["fasttransport"]
-
-[tool.nbdev]
-to_meta = ["export"]
