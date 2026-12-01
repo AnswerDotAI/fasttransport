@@ -23,7 +23,7 @@ dev = ['pytest']
 Repository = "https://github.com/AnswerDotAI/fasttransport"
 Documentation = "https://AnswerDotAI.github.io/fasttransport/"
 
-[project.entry-points.nbdev]
+[project.entry-points.fastship]
 fasttransport = "fasttransport._modidx:d"
 
 [tool.setuptools.dynamic]
