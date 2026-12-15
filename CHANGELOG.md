@@ -2,6 +2,17 @@
 
 <!-- do not remove -->
 
+## 0.0.5
+
+### New Features
+
+- Add Unix domain socket support to transports and HttpCli ([#5](https://github.com/AnswerDotAI/fasttransport/pull/5)), thanks to [@jph00](https://github.com/jph00)
+
+### Bug Fixes
+
+- Register httpx2 error patches when importing fasttransport.core ([#4](https://github.com/AnswerDotAI/fasttransport/pull/4)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.3
 
 ### New Features
