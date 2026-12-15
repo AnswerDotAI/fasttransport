@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.6
+
+### Bug Fixes
+
+- Skip retries on missing or unreadable Unix domain sockets ([#6](https://github.com/AnswerDotAI/fasttransport/pull/6)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.5
 
 ### New Features
