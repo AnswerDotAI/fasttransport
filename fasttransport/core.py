@@ -30,6 +30,13 @@ import fasttransport.errors  # chkstyle: ignore
 __all__ = ['AsyncTransport', 'SyncTransport', 'HttpCli', 'AsyncHttpCli', 'ProtocolError']
 
 
+def _no_retry(e):
+    while e is not None:
+        if isinstance(e, (FileNotFoundError, PermissionError)) or any(isinstance(a, (FileNotFoundError, PermissionError)) for a in e.args): return True
+        e = e.__cause__
+    return False
+
+
 class AsyncTransport:
     "Loop-agnostic async HTTP transport over `httpx2` with retries, content decoding, and SSE streaming."
     def __init__(
@@ -82,7 +89,9 @@ class AsyncTransport:
     async def _attempt(self, method, url, **kw):
         for i in range(self.retries):
             try: return await self._send(method, url, **kw)
-            except (httpx2.ConnectTimeout, httpx2.ConnectError): await asyncio.sleep(0.5 * 2**i)
+            except (httpx2.ConnectTimeout, httpx2.ConnectError) as e:
+                if _no_retry(e): raise
+                await asyncio.sleep(0.5 * 2**i)
         return await self._send(method, url, **kw)
 
     async def request(
@@ -153,7 +162,9 @@ class SyncTransport(AsyncTransport):
     def _attempt(self, method, url, **kw):
         for i in range(self.retries):
             try: return self._send(method, url, **kw)
-            except (httpx2.ConnectTimeout, httpx2.ConnectError): time.sleep(0.5 * 2**i)
+            except (httpx2.ConnectTimeout, httpx2.ConnectError) as e:
+                if _no_retry(e): raise
+                time.sleep(0.5 * 2**i)
         return self._send(method, url, **kw)
 
     def request(
