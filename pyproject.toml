@@ -14,7 +14,7 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
 ]
-dependencies = ['fastcore>=2.2.11', 'httpx2>=2.9.1']
+dependencies = ['fastcore>=2.3.21', 'httpx2>=2.9.1']
 
 [project.optional-dependencies]
 dev = ['pytest']

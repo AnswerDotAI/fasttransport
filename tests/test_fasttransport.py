@@ -37,6 +37,7 @@ def test_sync_transport_retry_decoding_and_cli():
     up = cli.transport.request("POST", "https://example.com/up", files={"f": ("a.txt", b"hello")})
     assert up["ct"].startswith("multipart/form-data;")
     with pytest.raises(TypeError): st.stream("GET", "https://example.com/")
+    with pytest.raises(ValueError): st.request("GET", "unix:///tmp/t.sock")
     with pytest.raises(httpx2.HTTPStatusError, match="bad input") as ei: cli.get("err")
     ae = ei.value.api_error(provider="openai")
     assert ae.status_code == 400 and ae.message == "bad input" and not ae.retryable
