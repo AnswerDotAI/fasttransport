@@ -23,6 +23,7 @@ import asyncio, httpx2, json as jsonlib, time
 
 from fastcore.basics import store_attr
 from fastcore.meta import delegates
+from fastcore.net import norm_uds_url, split_uds_url
 from httpx2 import EventSource
 import fasttransport.errors  # chkstyle: ignore
 
@@ -42,9 +43,13 @@ class AsyncTransport:
     ):
         store_attr('timeout,client,follow_redirects,verify,retries', base_headers=base_headers or {})
 
-    def _client(self):
-        if self.client: return nullcontext(self.client)
-        return httpx2.AsyncClient(timeout=self.timeout, follow_redirects=self.follow_redirects, verify=self.verify)
+    _ccls, _tcls = httpx2.AsyncClient, httpx2.AsyncHTTPTransport
+
+    def _client(self, uds=None):
+        if self.client:
+            if uds: raise ValueError("UDS URLs cannot be used with a custom `client`")
+            return nullcontext(self.client)
+        return self._ccls(timeout=self.timeout, follow_redirects=self.follow_redirects, verify=self.verify, transport=self._tcls(uds=uds, verify=self.verify) if uds else None)
 
     def _headers(self, headers=None): return {**self.base_headers, **(headers or {})}
 
@@ -71,7 +76,8 @@ class AsyncTransport:
         return resp if raw else self._decode(resp)
 
     async def _send(self, method, url, **kw):
-        async with self._client() as client: return await client.request(method, url, **kw)
+        url, uds = split_uds_url(url)
+        async with self._client(uds) as client: return await client.request(method, url, **kw)
 
     async def _attempt(self, method, url, **kw):
         for i in range(self.retries):
@@ -109,7 +115,8 @@ class AsyncTransport:
         files=None,        # Multipart files
     ): # Async iterator yielding parsed `dict` SSE payloads until `[DONE]`
         "Stream Server-Sent Events and yield each non-empty JSON object payload until `[DONE]`."
-        async with self._client() as client:
+        url, uds = split_uds_url(url)
+        async with self._client(uds) as client:
             async with client.stream(method, url, headers=self._request_headers(headers, files=files),
                 params=params, json=json, data=data, files=files) as resp:
                 try: resp.raise_for_status()
@@ -137,12 +144,11 @@ class AsyncTransport:
 
 class SyncTransport(AsyncTransport):
     "Synchronous twin of `AsyncTransport` over `httpx2.Client` (SSE `stream` raises `TypeError`)."
-    def _client(self):
-        if self.client: return nullcontext(self.client)
-        return httpx2.Client(timeout=self.timeout, follow_redirects=self.follow_redirects, verify=self.verify)
+    _ccls, _tcls = httpx2.Client, httpx2.HTTPTransport
 
     def _send(self, method, url, **kw):
-        with self._client() as client: return client.request(method, url, **kw)
+        url, uds = split_uds_url(url)
+        with self._client(uds) as client: return client.request(method, url, **kw)
 
     def _attempt(self, method, url, **kw):
         for i in range(self.retries):
@@ -189,7 +195,7 @@ class HttpCli:
         transport=None, # Optional pre-configured transport instance
         **kwargs,       # Forwarded to `tcls` when `transport` is omitted
     ):
-        self.base_url = base_url.rstrip('/')
+        self.base_url = norm_uds_url(base_url).rstrip('/')
         self.transport = transport or self.tcls(**kwargs)
 
     def _url(self, path): return f"{self.base_url}/{str(path).lstrip('/')}" if path else self.base_url
