@@ -1,4 +1,4 @@
-import asyncio, httpx2, json, pytest
+import asyncio, httpx2, json, pytest, sys, time
 from fasttransport.core import AsyncHttpCli, AsyncTransport, HttpCli, ProtocolError, SyncTransport
 from fasttransport.errors import APIError, api_error_from_event
 
@@ -38,6 +38,10 @@ def test_sync_transport_retry_decoding_and_cli():
     assert up["ct"].startswith("multipart/form-data;")
     with pytest.raises(TypeError): st.stream("GET", "https://example.com/")
     with pytest.raises(ValueError): st.request("GET", "unix:///tmp/t.sock")
+    if sys.platform != "win32":
+        t0 = time.monotonic()
+        with pytest.raises(httpx2.ConnectError): SyncTransport(retries=2).request("GET", "unix:///tmp/fasttransport-missing-9999.sock")
+        assert time.monotonic() - t0 < 0.4
     with pytest.raises(httpx2.HTTPStatusError, match="bad input") as ei: cli.get("err")
     ae = ei.value.api_error(provider="openai")
     assert ae.status_code == 400 and ae.message == "bad input" and not ae.retryable
