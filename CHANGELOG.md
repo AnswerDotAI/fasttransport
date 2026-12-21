@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.7
+
+### Bug Fixes
+
+- Fix header overrides and JSON decoding ([#7](https://github.com/AnswerDotAI/fasttransport/pull/7)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.6
 
 ### Bug Fixes
