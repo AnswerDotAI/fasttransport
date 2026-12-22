@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.8
+
+### New Features
+
+- Add retries and context-limit errors for model calls and streams ([#8](https://github.com/AnswerDotAI/fasttransport/pull/8)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.7
 
 ### Bug Fixes
