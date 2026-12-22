@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.9
+
+### New Features
+
+- Respect Retry-After headers in APIError retries with a 300s cap, and make response decode public ([#9](https://github.com/AnswerDotAI/fasttransport/issues/9))
+
+
 ## 0.0.8
 
 ### New Features
