@@ -19,12 +19,13 @@ assert cli.get("items/1") == {"ok": True, "path": "/items/1"}
 
 from contextlib import aclosing, nullcontext
 from functools import partial
+from itertools import count
 import asyncio, httpx2, json as jsonlib, time
 
 from fastcore.aio import then
 from fastcore.basics import store_attr
 from fastcore.meta import delegates
-from fastcore.net import norm_uds_url, split_uds_url
+from fastcore.net import norm_uds_url, split_uds_url, http_media_type
 from httpx2 import EventSource
 import fasttransport.errors  # chkstyle: ignore
 
@@ -69,7 +70,7 @@ class AsyncTransport:
     def decode(resp):
         "Decode an HTTP response by content type to JSON data, text or bytes. Return `None` for an empty body."
         if not resp.content: return None
-        ctype = resp.headers.get("content-type", "").partition(";")[0].strip().lower()
+        ctype = http_media_type(resp)
         if ctype=="application/json" or ctype.endswith("+json"): return resp.json()
         if ctype.startswith("text/") or ctype=="application/x-ndjson": return resp.text
         return resp.content
@@ -81,17 +82,13 @@ class AsyncTransport:
             raise
         return resp if raw else self.decode(resp)
 
-    async def _send(self, method, url, **kw):
-        url, uds = split_uds_url(url)
-        async with self._client(uds) as client: return await client.request(method, url, **kw)
-
-    async def _attempt(self, method, url, **kw):
-        for i in range(self.retries):
-            try: return await self._send(method, url, **kw)
+    async def _send(self, method, url, uds, **kw):
+        for i in count():
+            try:
+                async with self._client(uds) as client: return await client.request(method, url, **kw)
             except (httpx2.ConnectTimeout, httpx2.ConnectError) as e:
-                if _no_retry(e): raise
+                if i >= self.retries or _no_retry(e): raise
                 await asyncio.sleep(0.5 * 2**i)
-        return await self._send(method, url, **kw)
 
     def _request(
         self,
@@ -106,7 +103,8 @@ class AsyncTransport:
         content=None,       # Raw bytes/str request body
         raw:bool=False,     # Return the `httpx2.Response` instead of decoding the body
     ): # Decoded JSON, `str`, `bytes`, `None`, or `httpx2.Response` when `raw=True`
-        resp = self._attempt(method, url, headers=self._request_headers(headers, files=files),
+        url, uds = split_uds_url(url)
+        resp = self._send(method, url, uds, headers=self._request_headers(headers, files=files),
             params=params, json=json, data=data, files=files, content=content)
         return then(resp, partial(self._result, raw=raw))
 
@@ -152,17 +150,13 @@ class SyncTransport(AsyncTransport):
     "Synchronous twin of `AsyncTransport` over `httpx2.Client` (SSE `stream` raises `TypeError`)."
     _ccls, _tcls = httpx2.Client, httpx2.HTTPTransport
 
-    def _send(self, method, url, **kw):
-        url, uds = split_uds_url(url)
-        with self._client(uds) as client: return client.request(method, url, **kw)
-
-    def _attempt(self, method, url, **kw):
-        for i in range(self.retries):
-            try: return self._send(method, url, **kw)
+    def _send(self, method, url, uds, **kw):
+        for i in count():
+            try:
+                with self._client(uds) as client: return client.request(method, url, **kw)
             except (httpx2.ConnectTimeout, httpx2.ConnectError) as e:
-                if _no_retry(e): raise
+                if i >= self.retries or _no_retry(e): raise
                 time.sleep(0.5 * 2**i)
-        return self._send(method, url, **kw)
 
     @delegates(AsyncTransport.request)
     def request(self, method:str, url:str, **kwargs):
