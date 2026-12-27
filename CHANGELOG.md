@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.10
+
+### New Features
+
+- Request JSON or stream server-sent events from a relative path ([#10](https://github.com/AnswerDotAI/fasttransport/pull/10)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.9
 
 ### New Features
