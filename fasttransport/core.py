@@ -17,7 +17,7 @@ assert cli.get("items/1") == {"ok": True, "path": "/items/1"}
 # - order: 1
 # - title: Transports and REST clients
 
-from contextlib import aclosing, nullcontext
+from contextlib import aclosing, contextmanager, nullcontext
 from functools import partial
 from itertools import count
 import asyncio, httpx2, json as jsonlib, time
@@ -113,21 +113,12 @@ class AsyncTransport:
         "Send an async HTTP request, retrying connection errors, and decode the response body."
         return await self._request(method, url, **kwargs)
 
-    async def stream(
-        self,
-        method:str,        # HTTP method (usually `'POST'` or `'GET'`)
-        url:str,           # Target SSE endpoint URL
-        *,
-        headers:dict=None, # Per-request headers overriding `base_headers`
-        params:dict=None,  # Query string parameters
-        json=None,         # JSON-serializable request body
-        data=None,         # Form or raw request data
-        files=None,        # Multipart files
-    ): # Async iterator yielding parsed `dict` SSE payloads until `[DONE]`
+    @delegates(_request, but=['raw','content'])
+    async def stream(self, method:str, url:str, *, headers:dict=None, **kwargs): # Async iterator yielding parsed `dict` SSE payloads until `[DONE]`
         "Stream Server-Sent Events and yield each non-empty JSON object payload until `[DONE]`."
         url, uds = split_uds_url(url)
-        headers = self._request_headers(headers, files=files)
-        async with self._client(uds) as client, client.stream(method, url, headers=headers, params=params, json=json, data=data, files=files) as resp:
+        headers = self._request_headers(headers, files=kwargs.get('files'))
+        async with self._client(uds) as client, client.stream(method, url, headers=headers, **kwargs) as resp:
             if not resp.is_success:
                 await resp.aread()
                 self._result(resp, True)
@@ -187,8 +178,8 @@ class HttpCli:
         self.base_url = norm_uds_url(base_url).rstrip('/')
         self.transport = transport or self.tcls(**kwargs)
 
-    def _url(self, path): return f"{self.base_url}/{str(path).lstrip('/')}" if path else self.base_url
-    def _req(self, method, path='', **kw): return self.transport.request(method, self._url(path), **kw)
+    def url(self, path): return f"{self.base_url}/{str(path).lstrip('/')}" if path else self.base_url
+    def _req(self, method, path='', **kw): return self.transport.request(method, self.url(path), **kw)
 
     def body(
         self,
@@ -212,9 +203,26 @@ class HttpCli:
     def __dir__(self): return [*super().__dir__(), *self._verbs]
 
 
+@contextmanager
+def _api_errors():
+    try: yield
+    except (httpx2.HTTPStatusError, httpx2.RequestError) as e: raise e.api_error() from e
+
+
 class AsyncHttpCli(HttpCli):
     "Async twin of `HttpCli` over `AsyncTransport`; verb attributes return awaitables."
     tcls = AsyncTransport
+
+    @delegates(AsyncTransport.stream)
+    async def request(self, method:str, path:str='', *, stream:bool=False, **kwargs):
+        "Request a path under `base_url`; return a decoded body or an SSE iterator. HTTP failures raise `APIError`."
+        url = self.url(path)
+        if not stream:
+            with _api_errors(): return await self.transport.request(method, url, **kwargs)
+        async def events():
+            with _api_errors():
+                async for event in self.transport.stream(method, url, **kwargs): yield event
+        return events()
 
 
 class ProtocolError(Exception):
