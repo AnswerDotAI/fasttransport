@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.11
+
+### Bug Fixes
+
+- Parse HTTP and streaming API errors consistently ([#11](https://github.com/AnswerDotAI/fasttransport/pull/11)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.10
 
 ### New Features
