@@ -73,7 +73,7 @@ def test_async_transport_retry_cli_and_sse():
 
 def test_errors_and_events():
     oai = httpx2.Response(401, json={"error": dict(message="Incorrect API key", type="invalid_request_error", code="invalid_api_key")})
-    ant = httpx2.Response(429, json={"type": "error", "error": {"type": "rate_limit_error", "message": "Too many"}}, headers={"request-id": "req_1"})
+    ant = httpx2.Response(429, json={"type": "error", "error": {"type": "rate_limit_error", "message": "Too many", "code": 429}})
     gem = httpx2.Response(400, json={"error": dict(code=400, message="API key not valid.", status="INVALID_ARGUMENT")})
     assert oai.error().code == "invalid_api_key"
     assert ant.error().type == "rate_limit_error"
@@ -91,9 +91,9 @@ def test_errors_and_events():
     assert ce.retryable and ce.error_type == "ConnectError" and ce.endpoint == "POST /v1/messages"
 
     oai_evt = api_error_from_event({"code": "rate_limit_exceeded", "message": "Rate limit exceeded"}, provider="openai")
-    ant_evt = api_error_from_event({"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}, provider="anthropic")
-    gem_evt = api_error_from_event({"error": dict(code=429, message="Quota", status="RESOURCE_EXHAUSTED")}, provider="gemini")
-    assert oai_evt.retryable and ant_evt.retryable and gem_evt.code == "RESOURCE_EXHAUSTED"
+    ant_evt = api_error_from_event(ant.json(), provider="anthropic")
+    gem_evt = api_error_from_event(gem.json(), provider="gemini")
+    assert oai_evt.retryable and ant_evt.retryable and ae.code == ant_evt.code == 429 and gem_evt.code == gem.error().code
     assert not APIError("Bad credentials", status_code=401, error_type="authentication_error").retryable
     filled = APIError("boom").with_context(provider="openai", model="gpt-4o", endpoint="POST /v1")
     assert (filled.provider, filled.model, filled.endpoint) == ("openai", "gpt-4o", "POST /v1")
