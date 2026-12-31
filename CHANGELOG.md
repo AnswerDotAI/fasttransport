@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.12
+
+### New Features
+
+- Make `SyncTransport` a thin `run_sync`/`iter_sync` wrapper over `AsyncTransport` ([#12](https://github.com/AnswerDotAI/fasttransport/pull/12)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.11
 
 ### Bug Fixes
